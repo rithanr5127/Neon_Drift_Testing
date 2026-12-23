@@ -326,6 +326,14 @@ kbd {
   text-align: center;
 }
 
+.page-note p {
+  margin: 0;
+}
+
+.page-note p + p {
+  margin-top: 6px;
+}
+
 @media (max-width: 700px) {
   .game-shell {
     width: min(100% - 20px, 600px);
