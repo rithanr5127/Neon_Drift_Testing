@@ -16,6 +16,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -166,7 +170,7 @@ button {
   aspect-ratio: 8 / 5;
 }
 
-.game-overlay {
+.screen-overlay {
   position: absolute;
   inset: 0;
   display: grid;
@@ -177,10 +181,17 @@ button {
   transition: opacity 180ms ease, visibility 180ms ease;
 }
 
-.game-overlay.is-hidden {
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
+.canvas-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: #090c19;
+  color: #ffb6d2;
+  font-size: 15px;
+  line-height: 1.6;
+  text-align: center;
 }
 
 .overlay-card {
@@ -191,6 +202,10 @@ button {
   background: rgba(12, 16, 34, 0.91);
   box-shadow: 0 16px 70px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(10px);
+}
+
+.overlay-card-wide {
+  width: min(660px, 100%);
 }
 
 .eyebrow {
@@ -233,9 +248,135 @@ button {
   box-shadow: 0 0 32px rgba(56, 245, 225, 0.38);
 }
 
+.menu-actions,
+.screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+}
+
+.menu-actions {
+  flex-direction: column;
+  align-items: center;
+}
+
+.secondary-button {
+  min-width: 130px;
+  padding: 10px 15px;
+  border: 1px solid rgba(156, 169, 222, 0.27);
+  border-radius: 5px;
+  background: rgba(156, 169, 222, 0.06);
+  color: #c9d0e7;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.secondary-button:hover {
+  border-color: rgba(56, 245, 225, 0.6);
+  color: var(--cyan);
+}
+
+.level-select-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.level-option {
+  display: flex;
+  min-width: 0;
+  min-height: 96px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid rgba(156, 169, 222, 0.2);
+  border-radius: 5px;
+  background: rgba(156, 169, 222, 0.04);
+  color: #eef2ff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.level-option[aria-pressed="true"] {
+  border-color: var(--cyan);
+  background: rgba(56, 245, 225, 0.09);
+  box-shadow: inset 0 0 18px rgba(56, 245, 225, 0.06);
+}
+
+.level-option-number,
+.level-option small {
+  color: var(--muted);
+  font-family: "DM Mono", Consolas, monospace;
+  font-size: 9px;
+}
+
+.level-option strong {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 24px 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.setting-row span {
+  display: grid;
+  gap: 5px;
+}
+
+.setting-row strong {
+  font-size: 13px;
+}
+
+.setting-row small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.setting-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--cyan);
+}
+
+.instructions-list {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding-left: 20px;
+  color: #a8b0ca;
+  font-size: 13px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.app-error {
+  margin: 14px 0 0;
+  color: #ffb6d2;
+  font-size: 13px;
+  text-align: center;
+}
+
 .primary-button:focus-visible,
 .pause-button:focus-visible,
-.steer-button:focus-visible {
+.steer-button:focus-visible,
+.secondary-button:focus-visible,
+.level-option:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 3px;
 }
@@ -374,6 +515,10 @@ kbd {
   .touch-controls {
     display: flex;
   }
+
+  .level-select-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 430px) {
@@ -401,6 +546,15 @@ kbd {
 
   .overlay-card {
     padding: 22px 18px;
+  }
+
+  .level-option {
+    min-height: 80px;
+    padding: 7px;
+  }
+
+  .level-option strong {
+    font-size: 10px;
   }
 }
 

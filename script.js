@@ -15,6 +15,76 @@
     { name: "Violet Overdrive", distance: 5200, cells: 7, speed: 360, obstacleRate: 0.86, cellRate: 0.86 },
     { name: "Neon Horizon", distance: 5900, cells: 8, speed: 390, obstacleRate: 0.78, cellRate: 0.8 }
   ];
+  const SCREEN_IDS = [
+    "main-menu",
+    "level-select",
+    "pause-overlay",
+    "level-completion-overlay",
+    "game-over-overlay",
+    "final-victory-overlay",
+    "settings-overlay",
+    "how-to-play-overlay"
+  ];
+  const ELEMENT_IDS = {
+    app: "game-app",
+    canvas: "game-canvas",
+    canvasFallback: "canvas-fallback",
+    appError: "app-error",
+    hudContainer: "hud-container",
+    hudLevel: "hud-level",
+    hudCells: "hud-cores",
+    hudDistance: "hud-distance",
+    distanceProgress: "distance-progress",
+    hudLives: "hud-lives",
+    hudScore: "hud-score",
+    gameStatus: "game-status",
+    pauseButton: "pause-button",
+    mainMenu: "main-menu",
+    menuStartRun: "menu-start-run",
+    menuLevelSelect: "menu-level-select",
+    menuSettings: "menu-settings",
+    menuHowToPlay: "menu-how-to-play",
+    levelSelect: "level-select",
+    levelSelectGrid: "level-select-grid",
+    selectedLevelCopy: "selected-level-copy",
+    levelSelectStart: "level-select-start",
+    levelSelectBack: "level-select-back",
+    pauseOverlay: "pause-overlay",
+    pauseResume: "pause-resume",
+    pauseMainMenu: "pause-main-menu",
+    levelCompletionOverlay: "level-completion-overlay",
+    levelCompletionEyebrow: "level-completion-eyebrow",
+    levelCompletionCopy: "level-completion-copy",
+    levelCompletionNext: "level-completion-next",
+    levelCompletionMenu: "level-completion-menu",
+    gameOverOverlay: "game-over-overlay",
+    gameOverEyebrow: "game-over-eyebrow",
+    gameOverCopy: "game-over-copy",
+    gameOverRetry: "game-over-retry",
+    gameOverMenu: "game-over-menu",
+    finalVictoryOverlay: "final-victory-overlay",
+    finalVictoryEyebrow: "final-victory-eyebrow",
+    victoryReplay: "victory-replay",
+    victoryMenu: "victory-menu",
+    settingsOverlay: "settings-overlay",
+    settingEffects: "setting-effects",
+    settingsBack: "settings-back",
+    howToPlayOverlay: "how-to-play-overlay",
+    howToPlayBack: "how-to-play-back",
+    steerLeft: "steer-left",
+    steerRight: "steer-right"
+  };
+  const UI_KEYS = Object.keys(ELEMENT_IDS);
+
+  function getRequiredElements() {
+    const elements = {};
+    for (const key of UI_KEYS) {
+      const element = document.getElementById(ELEMENT_IDS[key]);
+      if (!element) throw new Error(`Missing required interface element: #${ELEMENT_IDS[key]}`);
+      elements[key] = element;
+    }
+    return elements;
+  }
 
   class PlayerController {
     constructor(state) {
@@ -240,66 +310,94 @@
   }
 
   class HUDManager {
-    constructor(state) {
+    constructor(state, elements) {
       this.state = state;
-      this.elements = {
-        level: document.getElementById("hud-level"),
-        cells: document.getElementById("hud-cores"),
-        distance: document.getElementById("hud-distance"),
-        progress: document.getElementById("distance-progress"),
-        lives: document.getElementById("hud-lives"),
-        score: document.getElementById("hud-score"),
-        status: document.getElementById("game-status"),
-        overlay: document.getElementById("game-overlay"),
-        eyebrow: document.getElementById("overlay-eyebrow"),
-        title: document.getElementById("overlay-title"),
-        copy: document.getElementById("overlay-copy"),
-        action: document.getElementById("primary-action"),
-        pause: document.getElementById("pause-button")
-      };
+      this.elements = elements;
+      this.screens = new Map(SCREEN_IDS.map((id) => {
+        const key = UI_KEYS.find((elementKey) => ELEMENT_IDS[elementKey] === id);
+        return [id, elements[key]];
+      }));
     }
 
     update() {
       const level = this.state.level;
       const number = String(this.state.levelIndex + 1).padStart(2, "0");
-      this.elements.level.textContent = `${number} / 05`;
-      this.elements.cells.textContent = `${this.state.cells} / ${level.cells}`;
-      this.elements.distance.textContent = `${Math.floor(this.state.distance).toLocaleString()} / ${level.distance.toLocaleString()} m`;
-      this.elements.progress.style.width = `${this.state.levelProgress * 100}%`;
-      this.elements.lives.textContent = `${"◆ ".repeat(Math.max(0, this.state.lives))}`.trim() || "—";
-      this.elements.lives.setAttribute("aria-label", `${this.state.lives} lives`);
-      this.elements.score.textContent = String(this.state.score).padStart(6, "0");
-      this.elements.pause.disabled = this.state.phase !== "running" && this.state.phase !== "paused";
-      this.elements.pause.textContent = this.state.phase === "paused" ? "Resume" : "Pause";
+      this.elements.hudLevel.textContent = `${number} / 05`;
+      this.elements.hudCells.textContent = `${this.state.cells} / ${level.cells}`;
+      this.elements.hudDistance.textContent = `${Math.floor(this.state.distance).toLocaleString()} / ${level.distance.toLocaleString()} m`;
+      this.elements.distanceProgress.style.width = `${this.state.levelProgress * 100}%`;
+      this.elements.hudLives.textContent = `${"◆ ".repeat(Math.max(0, this.state.lives))}`.trim() || "—";
+      this.elements.hudLives.setAttribute("aria-label", `${this.state.lives} lives`);
+      this.elements.hudScore.textContent = String(this.state.score).padStart(6, "0");
+      this.elements.pauseButton.disabled = this.state.phase !== "running" && this.state.phase !== "paused";
+      this.elements.pauseButton.textContent = this.state.phase === "paused" ? "Resume" : "Pause";
     }
 
     setStatus(message) {
-      this.elements.status.textContent = message;
+      this.elements.gameStatus.textContent = message;
     }
 
-    showOverlay({ eyebrow, title, copy, action, visible = true }) {
-      this.elements.eyebrow.textContent = eyebrow;
-      this.elements.title.textContent = title;
-      this.elements.copy.textContent = copy;
-      this.elements.action.textContent = action;
-      this.elements.overlay.classList.toggle("is-hidden", !visible);
-      if (visible) this.elements.action.focus({ preventScroll: true });
+    showScreen(id) {
+      if (id !== null && !this.screens.has(id)) throw new Error(`Unknown game screen: ${id}`);
+      for (const screen of this.screens.values()) screen.hidden = true;
+      if (id === null) return;
+      const screen = this.screens.get(id);
+      screen.hidden = false;
+      const firstButton = screen.querySelector("button");
+      if (firstButton) firstButton.focus({ preventScroll: true });
+    }
+
+    populateLevelSelection(levels, onSelect) {
+      const fragment = document.createDocumentFragment();
+      levels.forEach((level, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "level-option";
+        button.dataset.levelIndex = String(index);
+        button.setAttribute("aria-pressed", "false");
+
+        const number = document.createElement("span");
+        number.className = "level-option-number";
+        number.textContent = `STAGE ${String(index + 1).padStart(2, "0")}`;
+        const title = document.createElement("strong");
+        title.textContent = level.name;
+        const details = document.createElement("small");
+        details.textContent = `${level.cells} cells · ${level.distance.toLocaleString()} m`;
+
+        button.append(number, title, details);
+        button.addEventListener("click", () => onSelect(index));
+        fragment.append(button);
+      });
+      this.elements.levelSelectGrid.replaceChildren(fragment);
+    }
+
+    selectLevel(index, level) {
+      for (const button of this.elements.levelSelectGrid.querySelectorAll("[data-level-index]")) {
+        button.setAttribute("aria-pressed", String(Number(button.dataset.levelIndex) === index));
+      }
+      this.elements.selectedLevelCopy.textContent =
+        `${level.name}: collect ${level.cells} energy cells and reach ${level.distance.toLocaleString()} m.`;
+    }
+
+    showLevelCompletion() {
+      this.elements.levelCompletionEyebrow.textContent = `STAGE ${this.state.levelIndex + 1} COMPLETE`;
+      this.elements.levelCompletionCopy.textContent =
+        `${this.state.level.name} cleared. Your hull carries over to the next route.`;
+      this.elements.levelCompletionNext.textContent = "Next stage";
     }
   }
 
   class InputManager {
-    constructor(onAction, onPause) {
-      this.onAction = onAction;
+    constructor(onPause) {
       this.onPause = onPause;
       this.keys = new Set();
       this.touch = { left: false, right: false };
     }
 
-    initialize() {
+    initialize(pauseButton, steerButtons) {
       window.addEventListener("keydown", (event) => {
         const key = event.key.toLowerCase();
-        if (key === "arrowleft" || key === "arrowright" || key === " ") event.preventDefault();
-        if ((key === " " || key === "enter") && !event.repeat) this.onAction();
+        if (key === "arrowleft" || key === "arrowright") event.preventDefault();
         if (key === "escape" && !event.repeat) this.onPause();
         this.keys.add(key);
       });
@@ -310,9 +408,8 @@
         this.touch.right = false;
       });
 
-      document.getElementById("primary-action").addEventListener("click", this.onAction);
-      document.getElementById("pause-button").addEventListener("click", this.onPause);
-      document.querySelectorAll("[data-steer]").forEach((button) => {
+      pauseButton.addEventListener("click", this.onPause);
+      steerButtons.forEach((button) => {
         const direction = button.dataset.steer;
         const release = () => { this.touch[direction] = false; };
         button.addEventListener("pointerdown", (event) => {
@@ -334,7 +431,8 @@
   }
 
   class EffectsManager {
-    constructor() {
+    constructor(state) {
+      this.state = state;
       this.particles = [];
     }
 
@@ -343,6 +441,7 @@
     }
 
     burst(x, y, color, count) {
+      if (!this.state.settings.effectsEnabled) return;
       for (let index = 0; index < count; index += 1) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 55 + Math.random() * 190;
@@ -370,6 +469,7 @@
     }
 
     draw(context) {
+      if (!this.state.settings.effectsEnabled) return;
       for (const particle of this.particles) {
         context.globalAlpha = Math.max(0, particle.life / particle.maxLife);
         context.fillStyle = particle.color;
@@ -382,10 +482,11 @@
   }
 
   class GameManager {
-    constructor(canvas) {
+    constructor(canvas, context, elements) {
       this.canvas = canvas;
-      this.context = canvas.getContext("2d");
-      if (!this.context) throw new Error("Unable to initialize the HTML5 Canvas 2D context.");
+      this.context = context;
+      this.elements = elements;
+      this.selectedLevelIndex = 0;
 
       this.state = {
         phase: "ready",
@@ -397,6 +498,7 @@
         lives: 3,
         score: 0,
         levelProgress: 0,
+        settings: { effectsEnabled: true },
         player: { x: WIDTH / 2, y: PLAYER_Y, vx: 0, radius: 17, invulnerable: 0 },
         obstacles: [],
         roadOffset: 0
@@ -405,26 +507,55 @@
       this.player = new PlayerController(this.state);
       this.levels = new LevelManager(this.state);
       this.obstacles = new ObstacleManager(this.state);
-      this.effects = new EffectsManager();
+      this.effects = new EffectsManager(this.state);
       this.collisions = new CollisionManager(this.state, this.effects);
-      this.hud = new HUDManager(this.state);
-      this.input = new InputManager(() => this.handleAction(), () => this.togglePause());
+      this.hud = new HUDManager(this.state, elements);
+      this.input = new InputManager(() => this.togglePause());
       this.lastFrame = 0;
       this.elapsedTime = 0;
 
       this.resizeCanvas();
       window.addEventListener("resize", () => this.resizeCanvas());
-      this.input.initialize();
+      this.hud.populateLevelSelection(LEVELS, (index) => this.selectLevel(index));
+      this.hud.selectLevel(this.selectedLevelIndex, LEVELS[this.selectedLevelIndex]);
+      this.bindControls();
+      this.input.initialize(elements.pauseButton, [elements.steerLeft, elements.steerRight]);
       this.loadLevel(0);
-      this.hud.showOverlay({
-        eyebrow: "NEON DRIFT // ARCADE RUN",
-        title: "Own the night.",
-        copy: "Collect the required energy cells, reach the distance marker, and stay clear of traffic. Five stages. Three hull points. One run.",
-        action: "Start run"
-      });
+      this.hud.showScreen("main-menu");
       this.hud.setStatus("Ready when you are.");
       this.hud.update();
       requestAnimationFrame((time) => this.frame(time));
+    }
+
+    bindControls() {
+      const elements = this.elements;
+      elements.menuStartRun.addEventListener("click", () => this.startNewRun(0));
+      elements.menuLevelSelect.addEventListener("click", () => this.hud.showScreen("level-select"));
+      elements.menuSettings.addEventListener("click", () => this.hud.showScreen("settings-overlay"));
+      elements.menuHowToPlay.addEventListener("click", () => this.hud.showScreen("how-to-play-overlay"));
+      elements.levelSelectStart.addEventListener("click", () => this.startNewRun(this.selectedLevelIndex));
+      elements.levelSelectBack.addEventListener("click", () => this.returnToMenu());
+      elements.pauseResume.addEventListener("click", () => this.togglePause());
+      elements.pauseMainMenu.addEventListener("click", () => this.returnToMenu());
+      elements.levelCompletionNext.addEventListener("click", () => this.advanceLevel());
+      elements.levelCompletionMenu.addEventListener("click", () => this.returnToMenu());
+      elements.gameOverRetry.addEventListener("click", () => this.startNewRun(0));
+      elements.gameOverMenu.addEventListener("click", () => this.returnToMenu());
+      elements.victoryReplay.addEventListener("click", () => this.startNewRun(0));
+      elements.victoryMenu.addEventListener("click", () => this.returnToMenu());
+      elements.settingsBack.addEventListener("click", () => this.returnToMenu());
+      elements.howToPlayBack.addEventListener("click", () => this.returnToMenu());
+      elements.settingEffects.checked = this.state.settings.effectsEnabled;
+      elements.settingEffects.addEventListener("change", () => {
+        this.state.settings.effectsEnabled = elements.settingEffects.checked;
+        if (!this.state.settings.effectsEnabled) this.effects.reset();
+      });
+    }
+
+    selectLevel(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= LEVELS.length) return;
+      this.selectedLevelIndex = index;
+      this.hud.selectLevel(index, LEVELS[index]);
     }
 
     resizeCanvas() {
@@ -443,53 +574,41 @@
       this.effects.reset();
     }
 
-    handleAction() {
-      if (this.state.phase === "running") return;
-      if (this.state.phase === "paused") {
-        this.state.phase = "running";
-        this.hud.showOverlay({ visible: false });
-        this.hud.setStatus("Run resumed.");
-        return;
-      }
-      if (this.state.phase === "levelComplete") {
-        if (this.state.levelIndex === LEVELS.length - 1) {
-          this.startNewRun();
-        } else {
-          this.loadLevel(this.state.levelIndex + 1);
-          this.state.phase = "running";
-          this.hud.showOverlay({ visible: false });
-          this.hud.setStatus(`${this.state.level.name} — collect ${this.state.level.cells} energy cells.`);
-        }
-        this.hud.update();
-        return;
-      }
-      if (this.state.phase === "ready" || this.state.phase === "gameOver" || this.state.phase === "victory") {
-        this.startNewRun();
-      }
-    }
-
-    startNewRun() {
+    startNewRun(startIndex) {
       this.state.lives = 3;
       this.state.score = 0;
-      this.loadLevel(0);
+      this.loadLevel(startIndex);
       this.state.phase = "running";
-      this.hud.showOverlay({ visible: false });
+      this.hud.showScreen(null);
       this.hud.setStatus(`${this.state.level.name} — collect ${this.state.level.cells} energy cells.`);
+      this.hud.update();
+    }
+
+    advanceLevel() {
+      if (this.state.phase !== "levelComplete" || this.state.levelIndex >= LEVELS.length - 1) return;
+      this.loadLevel(this.state.levelIndex + 1);
+      this.state.phase = "running";
+      this.hud.showScreen(null);
+      this.hud.setStatus(`${this.state.level.name} — collect ${this.state.level.cells} energy cells.`);
+      this.hud.update();
+    }
+
+    returnToMenu() {
+      this.state.phase = "ready";
+      this.hud.showScreen("main-menu");
+      this.hud.setStatus("Ready when you are.");
       this.hud.update();
     }
 
     togglePause() {
       if (this.state.phase === "running") {
         this.state.phase = "paused";
-        this.hud.showOverlay({
-          eyebrow: "RUN PAUSED",
-          title: "Catch your breath.",
-          copy: "Your distance, cells, and hull are saved. Pick up where you left off.",
-          action: "Resume"
-        });
+        this.hud.showScreen("pause-overlay");
         this.hud.setStatus("Run paused.");
       } else if (this.state.phase === "paused") {
-        this.handleAction();
+        this.state.phase = "running";
+        this.hud.showScreen(null);
+        this.hud.setStatus("Run resumed.");
       }
       this.hud.update();
     }
@@ -517,12 +636,11 @@
 
       if (this.state.lives <= 0) {
         this.state.phase = "gameOver";
-        this.hud.showOverlay({
-          eyebrow: `RUN ENDED // SCORE ${String(this.state.score).padStart(6, "0")}`,
-          title: "The night wins.",
-          copy: `You made it to Stage ${this.state.levelIndex + 1}. Collect cells, avoid traffic, and take another shot at all five stages.`,
-          action: "Try again"
-        });
+        this.elements.gameOverEyebrow.textContent =
+          `RUN ENDED // SCORE ${String(this.state.score).padStart(6, "0")}`;
+        this.elements.gameOverCopy.textContent =
+          `You made it to Stage ${this.state.levelIndex + 1}. Collect cells, avoid traffic, and take another shot at all five stages.`;
+        this.hud.showScreen("game-over-overlay");
         this.hud.setStatus("Hull depleted. Run over.");
         return;
       }
@@ -532,22 +650,15 @@
         if (this.state.levelIndex === LEVELS.length - 1) {
           this.state.phase = "victory";
           this.state.score += 1000;
-          this.hud.showOverlay({
-            eyebrow: `ALL FIVE STAGES CLEARED // SCORE ${String(this.state.score).padStart(6, "0")}`,
-            title: "You own the night.",
-            copy: "Every marker reached. Every stage survived. The neon highway is yours.",
-            action: "Race again"
-          });
+          this.elements.finalVictoryEyebrow.textContent =
+            `ALL FIVE STAGES CLEARED // SCORE ${String(this.state.score).padStart(6, "0")}`;
+          this.hud.showScreen("final-victory-overlay");
           this.hud.setStatus("Five stages cleared. Champion.");
         } else {
           this.state.phase = "levelComplete";
           this.state.score += 500;
-          this.hud.showOverlay({
-            eyebrow: `STAGE ${this.state.levelIndex + 1} COMPLETE`,
-            title: "Clean getaway.",
-            copy: `${this.state.level.name} cleared. Your hull carries over. The next route is faster and asks for more energy cells.`,
-            action: "Next stage"
-          });
+          this.hud.showLevelCompletion();
+          this.hud.showScreen("level-completion-overlay");
           this.hud.setStatus(`Stage ${this.state.levelIndex + 1} cleared.`);
         }
       }
@@ -612,7 +723,53 @@
     }
   }
 
-  const canvas = document.getElementById("game-canvas");
-  if (!canvas) throw new Error("Required game canvas element was not found.");
-  new GameManager(canvas);
+  function reportInitializationError(elements, error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (elements && elements.appError) {
+      elements.appError.textContent = `NEON DRIFT could not initialize: ${message}`;
+      elements.appError.hidden = false;
+      return;
+    }
+
+    const errorElement = document.getElementById("app-error");
+    if (errorElement) {
+      errorElement.textContent = `NEON DRIFT could not initialize: ${message}`;
+      errorElement.hidden = false;
+      return;
+    }
+    throw error;
+  }
+
+  function initializeGame() {
+    let elements;
+    try {
+      elements = getRequiredElements();
+    } catch (error) {
+      reportInitializationError(null, error);
+      return;
+    }
+
+    let context = null;
+    try {
+      context = elements.canvas.getContext("2d");
+    } catch (error) {
+      elements.canvasFallback.textContent =
+        `Canvas rendering could not start: ${error instanceof Error ? error.message : String(error)}`;
+    }
+
+    if (!context) {
+      elements.canvasFallback.hidden = false;
+      elements.gameStatus.textContent = "Canvas is unavailable; gameplay is disabled.";
+      for (const control of elements.app.querySelectorAll("[data-requires-canvas]")) control.disabled = true;
+      return;
+    }
+
+    try {
+      new GameManager(elements.canvas, context, elements);
+    } catch (error) {
+      reportInitializationError(elements, error);
+    }
+  }
+
+  initializeGame();
 })();

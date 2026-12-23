@@ -10,7 +10,7 @@
   <script src="script.js" defer></script>
 </head>
 <body>
-  <main class="game-shell">
+  <main id="game-app" class="game-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Neon Drift home">
         <span class="brand-mark" aria-hidden="true">N</span>
@@ -19,8 +19,8 @@
       <p class="topbar-note">A five-stage survival run</p>
     </header>
 
-    <section class="game-panel" aria-label="Neon Drift game">
-      <div class="hud" aria-label="Game status">
+    <section id="game-panel" class="game-panel" aria-label="Neon Drift game">
+      <div id="hud-container" class="hud" aria-label="Game status">
         <div class="hud-item">
           <span class="hud-label">STAGE</span>
           <span class="hud-value" id="hud-level">01 / 05</span>
@@ -44,18 +44,114 @@
         </div>
       </div>
 
-      <div class="canvas-frame">
+      <div id="gameplay-area" class="canvas-frame">
         <canvas id="game-canvas" width="960" height="600" aria-label="Neon Drift game canvas">
           Your browser does not support the HTML5 Canvas API.
         </canvas>
-        <div class="game-overlay" id="game-overlay">
-          <div class="overlay-card">
-            <p class="eyebrow" id="overlay-eyebrow">NEON DRIFT // ARCADE RUN</p>
-            <h1 id="overlay-title">Own the night.</h1>
-            <p class="overlay-copy" id="overlay-copy">Collect the required energy cells, reach the distance marker, and stay clear of traffic. Five stages. Three hull points. One run.</p>
-            <button class="primary-button" id="primary-action" type="button">Start run</button>
-          </div>
+        <div id="canvas-fallback" class="canvas-fallback" role="alert" hidden>
+          Canvas rendering is unavailable in this browser. Enable HTML5 Canvas or use a compatible browser to play.
         </div>
+
+        <section id="main-menu" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="main-menu-title">
+          <div class="overlay-card">
+            <p class="eyebrow">NEON DRIFT // ARCADE RUN</p>
+            <h1 id="main-menu-title">Own the night.</h1>
+            <p class="overlay-copy">Collect the required energy cells, reach each distance marker, and stay clear of traffic. Five stages. Three hull points. One run.</p>
+            <div class="menu-actions">
+              <button class="primary-button" id="menu-start-run" type="button" data-requires-canvas>Start full run</button>
+              <button class="secondary-button" id="menu-level-select" type="button">Select stage</button>
+              <button class="secondary-button" id="menu-settings" type="button">Settings</button>
+              <button class="secondary-button" id="menu-how-to-play" type="button">How to play</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="level-select" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="level-select-title" hidden>
+          <div class="overlay-card overlay-card-wide">
+            <p class="eyebrow">CHOOSE YOUR ROUTE</p>
+            <h1 id="level-select-title">Select a stage.</h1>
+            <p class="overlay-copy" id="selected-level-copy">Choose a stage to see its energy-cell quota and distance.</p>
+            <div id="level-select-grid" class="level-select-grid" aria-label="Available stages"></div>
+            <div class="screen-actions">
+              <button class="primary-button" id="level-select-start" type="button" data-requires-canvas>Start selected stage</button>
+              <button class="secondary-button" id="level-select-back" type="button">Back to menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="pause-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow">RUN PAUSED</p>
+            <h1 id="pause-title">Catch your breath.</h1>
+            <p class="overlay-copy">Your distance, cells, and hull are saved. Pick up where you left off.</p>
+            <div class="screen-actions">
+              <button class="primary-button" id="pause-resume" type="button">Resume</button>
+              <button class="secondary-button" id="pause-main-menu" type="button">Main menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="level-completion-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="level-completion-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow" id="level-completion-eyebrow">STAGE COMPLETE</p>
+            <h1 id="level-completion-title">Clean getaway.</h1>
+            <p class="overlay-copy" id="level-completion-copy">Stage cleared. Your hull carries over to the next route.</p>
+            <div class="screen-actions">
+              <button class="primary-button" id="level-completion-next" type="button">Next stage</button>
+              <button class="secondary-button" id="level-completion-menu" type="button">Main menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="game-over-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow" id="game-over-eyebrow">RUN ENDED</p>
+            <h1 id="game-over-title">The night wins.</h1>
+            <p class="overlay-copy" id="game-over-copy">Hull depleted. Try again to take on the five-stage run.</p>
+            <div class="screen-actions">
+              <button class="primary-button" id="game-over-retry" type="button" data-requires-canvas>Try again</button>
+              <button class="secondary-button" id="game-over-menu" type="button">Main menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="final-victory-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="final-victory-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow" id="final-victory-eyebrow">ALL FIVE STAGES CLEARED</p>
+            <h1 id="final-victory-title">You own the night.</h1>
+            <p class="overlay-copy" id="final-victory-copy">Every marker reached. Every stage survived. The neon highway is yours.</p>
+            <div class="screen-actions">
+              <button class="primary-button" id="victory-replay" type="button" data-requires-canvas>Race again</button>
+              <button class="secondary-button" id="victory-menu" type="button">Main menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="settings-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow">PREFERENCES</p>
+            <h1 id="settings-title">Settings.</h1>
+            <label class="setting-row" for="setting-effects">
+              <span><strong>Particle effects</strong><small>Show collection and collision bursts.</small></span>
+              <input id="setting-effects" type="checkbox" checked>
+            </label>
+            <button class="secondary-button" id="settings-back" type="button">Back to menu</button>
+          </div>
+        </section>
+
+        <section id="how-to-play-overlay" class="game-overlay screen-overlay" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" hidden>
+          <div class="overlay-card">
+            <p class="eyebrow">THE QUICK BRIEFING</p>
+            <h1 id="how-to-play-title">How to play.</h1>
+            <ul class="instructions-list">
+              <li>Steer with <kbd>←</kbd>/<kbd>→</kbd> or <kbd>A</kbd>/<kbd>D</kbd>. Touch players can use the on-screen arrows.</li>
+              <li>Collect the energy-cell quota and reach the distance marker to clear each stage.</li>
+              <li>Avoid traffic. You have three hull points for the whole run.</li>
+              <li>Clear all five increasingly fast stages to win.</li>
+            </ul>
+            <button class="secondary-button" id="how-to-play-back" type="button">Back to menu</button>
+          </div>
+        </section>
       </div>
 
       <footer class="game-footer">
@@ -67,16 +163,17 @@
       </footer>
     </section>
 
-    <nav class="touch-controls" aria-label="Touch steering controls">
-      <button class="steer-button" type="button" data-steer="left" aria-label="Steer left">←</button>
+    <nav id="touch-controls" class="touch-controls" aria-label="Touch steering controls">
+      <button id="steer-left" class="steer-button" type="button" data-steer="left" aria-label="Steer left">←</button>
       <span>STEER</span>
-      <button class="steer-button" type="button" data-steer="right" aria-label="Steer right">→</button>
+      <button id="steer-right" class="steer-button" type="button" data-steer="right" aria-label="Steer right">→</button>
     </nav>
 
     <footer class="page-note">
       <p>A little neon. A lot of nerve.</p>
       <p>-Developed by RITHANYAA</p>
     </footer>
+    <p id="app-error" class="app-error" role="alert" hidden></p>
   </main>
 </body>
 </html>
