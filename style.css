@@ -152,6 +152,11 @@ button {
   transition: width 120ms linear;
 }
 
+.health-track span {
+  background: var(--pink);
+  box-shadow: 0 0 10px var(--pink);
+}
+
 .hud-lives .hud-value {
   color: var(--pink);
   letter-spacing: 0.12em;
@@ -533,6 +538,10 @@ kbd {
   }
 
   .hud-score {
+    display: none;
+  }
+
+  .hud-timer {
     display: none;
   }
 

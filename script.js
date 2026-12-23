@@ -15,6 +15,24 @@
     { name: "Violet Overdrive", distance: 5200, cells: 7, speed: 360, obstacleRate: 0.86, cellRate: 0.86 },
     { name: "Neon Horizon", distance: 5900, cells: 8, speed: 390, obstacleRate: 0.78, cellRate: 0.8 }
   ];
+  const GAME_STATES = Object.freeze({
+    MENU: "MENU",
+    LEVEL_SELECT: "LEVEL_SELECT",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
+  });
+  const ALLOWED_TRANSITIONS = Object.freeze({
+    MENU: [GAME_STATES.LEVEL_SELECT, GAME_STATES.PLAYING],
+    LEVEL_SELECT: [GAME_STATES.MENU, GAME_STATES.PLAYING],
+    PLAYING: [GAME_STATES.PAUSED, GAME_STATES.LEVEL_COMPLETE, GAME_STATES.GAME_OVER, GAME_STATES.VICTORY],
+    PAUSED: [GAME_STATES.MENU, GAME_STATES.PLAYING],
+    LEVEL_COMPLETE: [GAME_STATES.MENU, GAME_STATES.PLAYING],
+    GAME_OVER: [GAME_STATES.MENU, GAME_STATES.PLAYING],
+    VICTORY: [GAME_STATES.MENU, GAME_STATES.PLAYING]
+  });
   const SCREEN_IDS = [
     "main-menu",
     "level-select",
@@ -35,8 +53,11 @@
     hudCells: "hud-cores",
     hudDistance: "hud-distance",
     distanceProgress: "distance-progress",
+    hudHealth: "hud-health",
+    healthProgress: "health-progress",
     hudLives: "hud-lives",
     hudScore: "hud-score",
+    hudTimer: "hud-timer",
     gameStatus: "game-status",
     pauseButton: "pause-button",
     mainMenu: "main-menu",
@@ -86,6 +107,185 @@
     return elements;
   }
 
+  class GameStateManager {
+    constructor(levels) {
+      this.levels = levels;
+      this.data = this.createInitialState();
+    }
+
+    createInitialState() {
+      return {
+        gameStatus: GAME_STATES.MENU,
+        score: 0,
+        health: 100,
+        maxHealth: 100,
+        lives: 3,
+        currentLevel: 0,
+        selectedLevel: 0,
+        distance: 0,
+        timer: 0,
+        levelTimer: 0,
+        collectedEnergy: 0,
+        levelProgress: 0,
+        levelCompletion: { completed: false, levelIndex: null },
+        unlockedLevels: [0],
+        damageImmunity: 0,
+        victory: false,
+        settings: { effectsEnabled: true },
+        player: { x: WIDTH / 2, y: PLAYER_Y, vx: 0, radius: 17 },
+        obstacles: [],
+        roadOffset: 0
+      };
+    }
+
+    get currentLevel() {
+      return this.levels[this.data.currentLevel];
+    }
+
+    canTransition(nextState) {
+      const allowedStates = ALLOWED_TRANSITIONS[this.data.gameStatus];
+      return Object.values(GAME_STATES).includes(nextState) &&
+        Array.isArray(allowedStates) &&
+        allowedStates.includes(nextState);
+    }
+
+    transition(nextState) {
+      if (!this.canTransition(nextState)) return false;
+      if (nextState === GAME_STATES.GAME_OVER &&
+          (this.data.lives !== 0 || this.data.health !== 0)) return false;
+      if (nextState === GAME_STATES.LEVEL_COMPLETE || nextState === GAME_STATES.VICTORY) {
+        const completionIsCurrent = this.data.levelCompletion.completed &&
+          this.data.levelCompletion.levelIndex === this.data.currentLevel;
+        const objectivesMet = this.data.distance >= this.currentLevel.distance &&
+          this.data.collectedEnergy >= this.currentLevel.cells;
+        const finalLevel = this.data.currentLevel === this.levels.length - 1;
+        if (!completionIsCurrent || !objectivesMet ||
+            (nextState === GAME_STATES.VICTORY) !== finalLevel) return false;
+      }
+      this.data.gameStatus = nextState;
+      this.data.victory = nextState === GAME_STATES.VICTORY;
+      return true;
+    }
+
+    isLevelUnlocked(index) {
+      return Number.isInteger(index) && this.data.unlockedLevels.includes(index);
+    }
+
+    selectLevel(index) {
+      if (this.data.gameStatus !== GAME_STATES.LEVEL_SELECT || !this.isLevelUnlocked(index)) return false;
+      this.data.selectedLevel = index;
+      return true;
+    }
+
+    resetLevel(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.levels.length || !this.isLevelUnlocked(index)) {
+        return false;
+      }
+      this.data.currentLevel = index;
+      this.data.distance = 0;
+      this.data.levelTimer = 0;
+      this.data.collectedEnergy = 0;
+      this.data.levelProgress = 0;
+      this.data.damageImmunity = 0;
+      this.data.player = { x: WIDTH / 2, y: PLAYER_Y, vx: 0, radius: 17 };
+      this.data.obstacles.length = 0;
+      this.data.roadOffset = 0;
+      this.data.levelCompletion = { completed: false, levelIndex: null };
+      return true;
+    }
+
+    resetRun(startLevel = 0) {
+      if (!this.isLevelUnlocked(startLevel)) return false;
+      this.data.score = 0;
+      this.data.health = this.data.maxHealth;
+      this.data.lives = 3;
+      this.data.timer = 0;
+      this.data.damageImmunity = 0;
+      this.data.victory = false;
+      this.data.selectedLevel = startLevel;
+      this.data.player = { x: WIDTH / 2, y: PLAYER_Y, vx: 0, radius: 17 };
+      return this.resetLevel(startLevel);
+    }
+
+    startRun(startLevel = this.data.selectedLevel) {
+      if (!this.canTransition(GAME_STATES.PLAYING) || !this.isLevelUnlocked(startLevel)) return false;
+      if (!this.resetRun(startLevel)) return false;
+      return this.transition(GAME_STATES.PLAYING);
+    }
+
+    resetToMenu() {
+      if (!this.canTransition(GAME_STATES.MENU)) return false;
+      if (!this.resetRun(0)) return false;
+      return this.transition(GAME_STATES.MENU);
+    }
+
+    advanceToNextLevel() {
+      if (this.data.gameStatus !== GAME_STATES.LEVEL_COMPLETE ||
+          !this.data.levelCompletion.completed ||
+          this.data.levelCompletion.levelIndex !== this.data.currentLevel) return false;
+      const nextLevel = this.data.currentLevel + 1;
+      if (!this.isLevelUnlocked(nextLevel) || !this.canTransition(GAME_STATES.PLAYING)) return false;
+      if (!this.resetLevel(nextLevel)) return false;
+      return this.transition(GAME_STATES.PLAYING);
+    }
+
+    advance(delta, speed) {
+      if (this.data.gameStatus !== GAME_STATES.PLAYING ||
+          !Number.isFinite(delta) || delta < 0 ||
+          !Number.isFinite(speed) || speed < 0) return;
+      this.data.timer += delta;
+      this.data.levelTimer += delta;
+      this.data.distance += speed * delta;
+      this.data.damageImmunity = Math.max(0, this.data.damageImmunity - delta);
+      this.data.levelProgress = Math.min(1, this.data.distance / this.currentLevel.distance);
+    }
+
+    collectEnergy() {
+      if (this.data.gameStatus !== GAME_STATES.PLAYING) return false;
+      this.data.collectedEnergy += 1;
+      this.data.score += 250;
+      return true;
+    }
+
+    applyDamage(amount) {
+      if (this.data.gameStatus !== GAME_STATES.PLAYING ||
+          this.data.damageImmunity > 0 ||
+          !Number.isFinite(amount) ||
+          amount <= 0) return false;
+      this.data.health = Math.max(0, this.data.health - amount);
+      this.data.damageImmunity = 1.15;
+      this.data.score = Math.max(0, this.data.score - 100);
+
+      if (this.data.health === 0) {
+        this.data.lives = Math.max(0, this.data.lives - 1);
+        if (this.data.lives > 0) this.data.health = this.data.maxHealth;
+        else this.transition(GAME_STATES.GAME_OVER);
+      }
+      return true;
+    }
+
+    completeCurrentLevel() {
+      if (this.data.gameStatus !== GAME_STATES.PLAYING ||
+          this.data.distance < this.currentLevel.distance ||
+          this.data.collectedEnergy < this.currentLevel.cells) return false;
+
+      const isFinalLevel = this.data.currentLevel === this.levels.length - 1;
+      const nextState = isFinalLevel ? GAME_STATES.VICTORY : GAME_STATES.LEVEL_COMPLETE;
+      if (!this.canTransition(nextState)) return false;
+
+      this.data.levelCompletion = { completed: true, levelIndex: this.data.currentLevel };
+      if (isFinalLevel) {
+        this.data.score += 1000;
+        return this.transition(nextState);
+      }
+
+      const nextLevel = this.data.currentLevel + 1;
+      if (!this.data.unlockedLevels.includes(nextLevel)) this.data.unlockedLevels.push(nextLevel);
+      this.data.score += 500;
+      return this.transition(nextState);
+    }
+  }
+
   class PlayerController {
     constructor(state) {
       this.state = state;
@@ -96,8 +296,7 @@
         x: WIDTH / 2,
         y: PLAYER_Y,
         vx: 0,
-        radius: 17,
-        invulnerable: 0
+        radius: 17
       });
     }
 
@@ -122,12 +321,11 @@
         player.vx = 0;
       }
 
-      player.invulnerable = Math.max(0, player.invulnerable - delta);
     }
 
     draw(context, time) {
       const player = this.state.player;
-      if (player.invulnerable > 0 && Math.floor(time * 14) % 2 === 0) return;
+      if (this.state.damageImmunity > 0 && Math.floor(time * 14) % 2 === 0) return;
 
       context.save();
       context.translate(player.x, player.y);
@@ -170,24 +368,12 @@
     }
 
     get current() {
-      return LEVELS[this.state.levelIndex];
+      return LEVELS[this.state.currentLevel];
     }
 
-    reset(index) {
-      this.state.levelIndex = index;
-      this.state.distance = 0;
-      this.state.elapsed = 0;
-      this.state.cells = 0;
-    }
-
-    update(delta) {
-      this.state.distance += this.current.speed * delta;
-      this.state.elapsed += delta;
-      return this.state.distance >= this.current.distance && this.state.cells >= this.current.cells;
-    }
-
-    get progress() {
-      return Math.min(1, this.state.distance / this.current.distance);
+    update() {
+      return this.state.distance >= this.current.distance &&
+        this.state.collectedEnergy >= this.current.cells;
     }
   }
 
@@ -207,8 +393,8 @@
     }
 
     update(delta) {
-      const level = this.state.level;
-      if (!level) return;
+      const level = LEVELS[this.state.currentLevel];
+      if (!level || this.state.gameStatus !== GAME_STATES.PLAYING) return;
 
       this.obstacleClock -= delta;
       this.cellClock -= delta;
@@ -280,8 +466,9 @@
   }
 
   class CollisionManager {
-    constructor(state, effects) {
+    constructor(state, gameState, effects) {
       this.state = state;
+      this.gameState = gameState;
       this.effects = effects;
     }
 
@@ -296,14 +483,10 @@
 
         this.state.obstacles.splice(index, 1);
         if (item.type === "cell") {
-          this.state.cells += 1;
-          this.state.score += 250;
-          this.effects.burst(item.x, item.y, "#ffd166", 12);
-        } else if (player.invulnerable === 0) {
-          this.state.lives -= 1;
-          this.state.score = Math.max(0, this.state.score - 100);
-          player.invulnerable = 1.15;
+          if (this.gameState.collectEnergy()) this.effects.burst(item.x, item.y, "#ffd166", 12);
+        } else if (this.gameState.applyDamage(35)) {
           this.effects.burst(player.x, player.y, "#ff4d9d", 20);
+          if (this.state.gameStatus !== GAME_STATES.PLAYING) break;
         }
       }
     }
@@ -320,17 +503,24 @@
     }
 
     update() {
-      const level = this.state.level;
-      const number = String(this.state.levelIndex + 1).padStart(2, "0");
+      const level = LEVELS[this.state.currentLevel];
+      const number = String(this.state.currentLevel + 1).padStart(2, "0");
+      this.elements.hudContainer.dataset.gameState = this.state.gameStatus;
       this.elements.hudLevel.textContent = `${number} / 05`;
-      this.elements.hudCells.textContent = `${this.state.cells} / ${level.cells}`;
+      this.elements.hudCells.textContent = `${this.state.collectedEnergy} / ${level.cells}`;
       this.elements.hudDistance.textContent = `${Math.floor(this.state.distance).toLocaleString()} / ${level.distance.toLocaleString()} m`;
       this.elements.distanceProgress.style.width = `${this.state.levelProgress * 100}%`;
+      this.elements.hudHealth.textContent = `${this.state.health}%`;
+      this.elements.healthProgress.style.width = `${this.state.health}%`;
       this.elements.hudLives.textContent = `${"◆ ".repeat(Math.max(0, this.state.lives))}`.trim() || "—";
       this.elements.hudLives.setAttribute("aria-label", `${this.state.lives} lives`);
       this.elements.hudScore.textContent = String(this.state.score).padStart(6, "0");
-      this.elements.pauseButton.disabled = this.state.phase !== "running" && this.state.phase !== "paused";
-      this.elements.pauseButton.textContent = this.state.phase === "paused" ? "Resume" : "Pause";
+      const elapsed = Math.floor(this.state.timer);
+      this.elements.hudTimer.textContent =
+        `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
+      this.elements.pauseButton.disabled =
+        this.state.gameStatus !== GAME_STATES.PLAYING && this.state.gameStatus !== GAME_STATES.PAUSED;
+      this.elements.pauseButton.textContent = this.state.gameStatus === GAME_STATES.PAUSED ? "Resume" : "Pause";
     }
 
     setStatus(message) {
@@ -355,6 +545,7 @@
         button.className = "level-option";
         button.dataset.levelIndex = String(index);
         button.setAttribute("aria-pressed", "false");
+        button.disabled = true;
 
         const number = document.createElement("span");
         number.className = "level-option-number";
@@ -371,18 +562,23 @@
       this.elements.levelSelectGrid.replaceChildren(fragment);
     }
 
-    selectLevel(index, level) {
+    selectLevel(index, level, unlockedLevels) {
       for (const button of this.elements.levelSelectGrid.querySelectorAll("[data-level-index]")) {
-        button.setAttribute("aria-pressed", String(Number(button.dataset.levelIndex) === index));
+        const levelIndex = Number(button.dataset.levelIndex);
+        const unlocked = unlockedLevels.includes(levelIndex);
+        button.disabled = !unlocked;
+        button.setAttribute("aria-pressed", String(levelIndex === index));
       }
-      this.elements.selectedLevelCopy.textContent =
-        `${level.name}: collect ${level.cells} energy cells and reach ${level.distance.toLocaleString()} m.`;
+      this.elements.levelSelectStart.disabled = !unlockedLevels.includes(index);
+      this.elements.selectedLevelCopy.textContent = unlockedLevels.includes(index)
+        ? `${level.name}: collect ${level.cells} energy cells and reach ${level.distance.toLocaleString()} m.`
+        : "Complete the preceding stage to unlock this route.";
     }
 
     showLevelCompletion() {
-      this.elements.levelCompletionEyebrow.textContent = `STAGE ${this.state.levelIndex + 1} COMPLETE`;
+      this.elements.levelCompletionEyebrow.textContent = `STAGE ${this.state.currentLevel + 1} COMPLETE`;
       this.elements.levelCompletionCopy.textContent =
-        `${this.state.level.name} cleared. Your hull carries over to the next route.`;
+        `${LEVELS[this.state.currentLevel].name} cleared. Your hull carries over to the next route.`;
       this.elements.levelCompletionNext.textContent = "Next stage";
     }
   }
@@ -486,30 +682,15 @@
       this.canvas = canvas;
       this.context = context;
       this.elements = elements;
-      this.selectedLevelIndex = 0;
+      this.state = new GameStateManager(LEVELS);
+      this.data = this.state.data;
 
-      this.state = {
-        phase: "ready",
-        levelIndex: 0,
-        level: LEVELS[0],
-        distance: 0,
-        elapsed: 0,
-        cells: 0,
-        lives: 3,
-        score: 0,
-        levelProgress: 0,
-        settings: { effectsEnabled: true },
-        player: { x: WIDTH / 2, y: PLAYER_Y, vx: 0, radius: 17, invulnerable: 0 },
-        obstacles: [],
-        roadOffset: 0
-      };
-
-      this.player = new PlayerController(this.state);
-      this.levels = new LevelManager(this.state);
-      this.obstacles = new ObstacleManager(this.state);
-      this.effects = new EffectsManager(this.state);
-      this.collisions = new CollisionManager(this.state, this.effects);
-      this.hud = new HUDManager(this.state, elements);
+      this.player = new PlayerController(this.data);
+      this.levels = new LevelManager(this.data);
+      this.obstacles = new ObstacleManager(this.data);
+      this.effects = new EffectsManager(this.data);
+      this.collisions = new CollisionManager(this.data, this.state, this.effects);
+      this.hud = new HUDManager(this.data, elements);
       this.input = new InputManager(() => this.togglePause());
       this.lastFrame = 0;
       this.elapsedTime = 0;
@@ -517,10 +698,10 @@
       this.resizeCanvas();
       window.addEventListener("resize", () => this.resizeCanvas());
       this.hud.populateLevelSelection(LEVELS, (index) => this.selectLevel(index));
-      this.hud.selectLevel(this.selectedLevelIndex, LEVELS[this.selectedLevelIndex]);
+      this.hud.selectLevel(this.data.selectedLevel, LEVELS[this.data.selectedLevel], this.data.unlockedLevels);
       this.bindControls();
       this.input.initialize(elements.pauseButton, [elements.steerLeft, elements.steerRight]);
-      this.loadLevel(0);
+      this.loadLevel();
       this.hud.showScreen("main-menu");
       this.hud.setStatus("Ready when you are.");
       this.hud.update();
@@ -530,10 +711,10 @@
     bindControls() {
       const elements = this.elements;
       elements.menuStartRun.addEventListener("click", () => this.startNewRun(0));
-      elements.menuLevelSelect.addEventListener("click", () => this.hud.showScreen("level-select"));
+      elements.menuLevelSelect.addEventListener("click", () => this.openLevelSelect());
       elements.menuSettings.addEventListener("click", () => this.hud.showScreen("settings-overlay"));
       elements.menuHowToPlay.addEventListener("click", () => this.hud.showScreen("how-to-play-overlay"));
-      elements.levelSelectStart.addEventListener("click", () => this.startNewRun(this.selectedLevelIndex));
+      elements.levelSelectStart.addEventListener("click", () => this.startNewRun(this.data.selectedLevel));
       elements.levelSelectBack.addEventListener("click", () => this.returnToMenu());
       elements.pauseResume.addEventListener("click", () => this.togglePause());
       elements.pauseMainMenu.addEventListener("click", () => this.returnToMenu());
@@ -545,17 +726,26 @@
       elements.victoryMenu.addEventListener("click", () => this.returnToMenu());
       elements.settingsBack.addEventListener("click", () => this.returnToMenu());
       elements.howToPlayBack.addEventListener("click", () => this.returnToMenu());
-      elements.settingEffects.checked = this.state.settings.effectsEnabled;
+      elements.settingEffects.checked = this.data.settings.effectsEnabled;
       elements.settingEffects.addEventListener("change", () => {
-        this.state.settings.effectsEnabled = elements.settingEffects.checked;
-        if (!this.state.settings.effectsEnabled) this.effects.reset();
+        this.data.settings.effectsEnabled = elements.settingEffects.checked;
+        if (!this.data.settings.effectsEnabled) this.effects.reset();
       });
     }
 
+    openLevelSelect() {
+      if (!this.state.transition(GAME_STATES.LEVEL_SELECT)) return;
+      this.hud.selectLevel(
+        this.data.selectedLevel,
+        LEVELS[this.data.selectedLevel],
+        this.data.unlockedLevels
+      );
+      this.hud.showScreen("level-select");
+    }
+
     selectLevel(index) {
-      if (!Number.isInteger(index) || index < 0 || index >= LEVELS.length) return;
-      this.selectedLevelIndex = index;
-      this.hud.selectLevel(index, LEVELS[index]);
+      if (!this.state.selectLevel(index)) return;
+      this.hud.selectLevel(index, LEVELS[index], this.data.unlockedLevels);
     }
 
     resizeCanvas() {
@@ -565,48 +755,43 @@
       this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
     }
 
-    loadLevel(index) {
-      this.levels.reset(index);
-      this.state.level = this.levels.current;
-      this.state.levelProgress = 0;
+    loadLevel() {
       this.player.reset();
       this.obstacles.reset();
       this.effects.reset();
     }
 
     startNewRun(startIndex) {
-      this.state.lives = 3;
-      this.state.score = 0;
-      this.loadLevel(startIndex);
-      this.state.phase = "running";
+      if (!this.state.startRun(startIndex)) return;
+      this.loadLevel();
       this.hud.showScreen(null);
-      this.hud.setStatus(`${this.state.level.name} — collect ${this.state.level.cells} energy cells.`);
+      this.hud.setStatus(`${this.state.currentLevel.name} — collect ${this.state.currentLevel.cells} energy cells.`);
       this.hud.update();
     }
 
     advanceLevel() {
-      if (this.state.phase !== "levelComplete" || this.state.levelIndex >= LEVELS.length - 1) return;
-      this.loadLevel(this.state.levelIndex + 1);
-      this.state.phase = "running";
+      if (!this.state.advanceToNextLevel()) return;
+      this.loadLevel();
       this.hud.showScreen(null);
-      this.hud.setStatus(`${this.state.level.name} — collect ${this.state.level.cells} energy cells.`);
+      this.hud.setStatus(`${this.state.currentLevel.name} — collect ${this.state.currentLevel.cells} energy cells.`);
       this.hud.update();
     }
 
     returnToMenu() {
-      this.state.phase = "ready";
+      if (this.data.gameStatus !== GAME_STATES.MENU && !this.state.resetToMenu()) return;
+      this.loadLevel();
       this.hud.showScreen("main-menu");
       this.hud.setStatus("Ready when you are.");
       this.hud.update();
     }
 
     togglePause() {
-      if (this.state.phase === "running") {
-        this.state.phase = "paused";
+      if (this.data.gameStatus === GAME_STATES.PLAYING) {
+        if (!this.state.transition(GAME_STATES.PAUSED)) return;
         this.hud.showScreen("pause-overlay");
         this.hud.setStatus("Run paused.");
-      } else if (this.state.phase === "paused") {
-        this.state.phase = "running";
+      } else if (this.data.gameStatus === GAME_STATES.PAUSED) {
+        if (!this.state.transition(GAME_STATES.PLAYING)) return;
         this.hud.showScreen(null);
         this.hud.setStatus("Run resumed.");
       }
@@ -618,7 +803,7 @@
       this.lastFrame = timestamp;
       this.elapsedTime = timestamp / 1000;
 
-      if (this.state.phase === "running") this.update(delta);
+      if (this.data.gameStatus === GAME_STATES.PLAYING) this.update(delta);
       else this.effects.update(delta);
 
       this.draw();
@@ -627,39 +812,33 @@
     }
 
     update(delta) {
-      this.state.roadOffset = (this.state.roadOffset + this.state.level.speed * delta) % 80;
-      this.state.levelProgress = this.levels.progress;
+      this.state.advance(delta, this.state.currentLevel.speed);
+      this.data.roadOffset = (this.data.roadOffset + this.state.currentLevel.speed * delta) % 80;
       this.player.update(delta, this.input.direction);
       this.obstacles.update(delta);
       this.collisions.update();
       this.effects.update(delta);
 
-      if (this.state.lives <= 0) {
-        this.state.phase = "gameOver";
+      if (this.data.gameStatus === GAME_STATES.GAME_OVER) {
         this.elements.gameOverEyebrow.textContent =
-          `RUN ENDED // SCORE ${String(this.state.score).padStart(6, "0")}`;
+          `RUN ENDED // SCORE ${String(this.data.score).padStart(6, "0")}`;
         this.elements.gameOverCopy.textContent =
-          `You made it to Stage ${this.state.levelIndex + 1}. Collect cells, avoid traffic, and take another shot at all five stages.`;
+          `You made it to Stage ${this.data.currentLevel + 1}. Collect cells, avoid traffic, and take another shot at all five stages.`;
         this.hud.showScreen("game-over-overlay");
         this.hud.setStatus("Hull depleted. Run over.");
         return;
       }
 
-      if (this.levels.update(delta)) {
-        this.state.levelProgress = 1;
-        if (this.state.levelIndex === LEVELS.length - 1) {
-          this.state.phase = "victory";
-          this.state.score += 1000;
+      if (this.levels.update() && this.state.completeCurrentLevel()) {
+        if (this.data.gameStatus === GAME_STATES.VICTORY) {
           this.elements.finalVictoryEyebrow.textContent =
-            `ALL FIVE STAGES CLEARED // SCORE ${String(this.state.score).padStart(6, "0")}`;
+            `ALL FIVE STAGES CLEARED // SCORE ${String(this.data.score).padStart(6, "0")}`;
           this.hud.showScreen("final-victory-overlay");
           this.hud.setStatus("Five stages cleared. Champion.");
         } else {
-          this.state.phase = "levelComplete";
-          this.state.score += 500;
           this.hud.showLevelCompletion();
           this.hud.showScreen("level-completion-overlay");
-          this.hud.setStatus(`Stage ${this.state.levelIndex + 1} cleared.`);
+          this.hud.setStatus(`Stage ${this.data.currentLevel + 1} cleared.`);
         }
       }
     }
@@ -708,7 +887,7 @@
       context.strokeStyle = "rgba(143, 151, 210, 0.22)";
       context.lineWidth = 2;
       context.setLineDash([26, 30]);
-      context.lineDashOffset = -this.state.roadOffset;
+      context.lineDashOffset = -this.data.roadOffset;
       context.beginPath();
       context.moveTo(ROAD_LEFT + (ROAD_RIGHT - ROAD_LEFT) / 3, 0);
       context.lineTo(ROAD_LEFT + (ROAD_RIGHT - ROAD_LEFT) / 3, HEIGHT);

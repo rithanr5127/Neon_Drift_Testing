@@ -35,8 +35,17 @@
           <span class="progress-track" aria-hidden="true"><span id="distance-progress"></span></span>
         </div>
         <div class="hud-item">
-          <span class="hud-label">HULL</span>
+          <span class="hud-label">HEALTH</span>
+          <span class="hud-value" id="hud-health">100%</span>
+          <span class="progress-track health-track" aria-hidden="true"><span id="health-progress"></span></span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">LIVES</span>
           <span class="hud-value" id="hud-lives" aria-label="3 lives">◆ ◆ ◆</span>
+        </div>
+        <div class="hud-item hud-timer">
+          <span class="hud-label">TIME</span>
+          <span class="hud-value" id="hud-timer">00:00</span>
         </div>
         <div class="hud-item hud-score">
           <span class="hud-label">SCORE</span>
@@ -56,7 +65,7 @@
           <div class="overlay-card">
             <p class="eyebrow">NEON DRIFT // ARCADE RUN</p>
             <h1 id="main-menu-title">Own the night.</h1>
-            <p class="overlay-copy">Collect the required energy cells, reach each distance marker, and stay clear of traffic. Five stages. Three hull points. One run.</p>
+            <p class="overlay-copy">Collect the required energy cells, reach each distance marker, and stay clear of traffic. Five stages. Three lives. One run.</p>
             <div class="menu-actions">
               <button class="primary-button" id="menu-start-run" type="button" data-requires-canvas>Start full run</button>
               <button class="secondary-button" id="menu-level-select" type="button">Select stage</button>
@@ -146,7 +155,7 @@
             <ul class="instructions-list">
               <li>Steer with <kbd>←</kbd>/<kbd>→</kbd> or <kbd>A</kbd>/<kbd>D</kbd>. Touch players can use the on-screen arrows.</li>
               <li>Collect the energy-cell quota and reach the distance marker to clear each stage.</li>
-              <li>Avoid traffic. You have three hull points for the whole run.</li>
+              <li>Avoid traffic. Each life has its own health bar; lose a life when that bar empties.</li>
               <li>Clear all five increasingly fast stages to win.</li>
             </ul>
             <button class="secondary-button" id="how-to-play-back" type="button">Back to menu</button>
