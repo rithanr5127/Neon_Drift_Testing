@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b18">
+  <meta name="description" content="NEON DRIFT — a five-stage neon arcade driving challenge.">
+  <title>NEON DRIFT</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Neon Drift home">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>NEON <strong>DRIFT</strong></span>
+      </a>
+      <p class="topbar-note">A five-stage survival run</p>
+    </header>
+
+    <section class="game-panel" aria-label="Neon Drift game">
+      <div class="hud" aria-label="Game status">
+        <div class="hud-item">
+          <span class="hud-label">STAGE</span>
+          <span class="hud-value" id="hud-level">01 / 05</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">ENERGY CELLS</span>
+          <span class="hud-value" id="hud-cores">0 / 4</span>
+        </div>
+        <div class="hud-item hud-progress">
+          <span class="hud-label">DISTANCE</span>
+          <span class="hud-value" id="hud-distance">0 / 3,200 m</span>
+          <span class="progress-track" aria-hidden="true"><span id="distance-progress"></span></span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">HULL</span>
+          <span class="hud-value" id="hud-lives" aria-label="3 lives">◆ ◆ ◆</span>
+        </div>
+        <div class="hud-item hud-score">
+          <span class="hud-label">SCORE</span>
+          <span class="hud-value" id="hud-score">000000</span>
+        </div>
+      </div>
+
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="960" height="600" aria-label="Neon Drift game canvas">
+          Your browser does not support the HTML5 Canvas API.
+        </canvas>
+        <div class="game-overlay" id="game-overlay">
+          <div class="overlay-card">
+            <p class="eyebrow" id="overlay-eyebrow">NEON DRIFT // ARCADE RUN</p>
+            <h1 id="overlay-title">Own the night.</h1>
+            <p class="overlay-copy" id="overlay-copy">Collect the required energy cells, reach the distance marker, and stay clear of traffic. Five stages. Three hull points. One run.</p>
+            <button class="primary-button" id="primary-action" type="button">Start run</button>
+          </div>
+        </div>
+      </div>
+
+      <footer class="game-footer">
+        <p id="game-status" aria-live="polite">Ready when you are.</p>
+        <div class="footer-actions">
+          <span class="keyboard-hint"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to steer</span>
+          <button class="pause-button" id="pause-button" type="button" disabled>Pause <span>Esc</span></button>
+        </div>
+      </footer>
+    </section>
+
+    <nav class="touch-controls" aria-label="Touch steering controls">
+      <button class="steer-button" type="button" data-steer="left" aria-label="Steer left">←</button>
+      <span>STEER</span>
+      <button class="steer-button" type="button" data-steer="right" aria-label="Steer right">→</button>
+    </nav>
+
+    <p class="page-note">A little neon. A lot of nerve.</p>
+  </main>
+</body>
+</html>
